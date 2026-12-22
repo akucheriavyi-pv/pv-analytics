@@ -98,10 +98,16 @@
     .kpi-val { font-size: 20px; font-weight: 800; margin: 8px 0 4px; }
     .kpi-val .cur { color: var(--gold); font-size: 14px; }
     .split-bar {
-      display: flex; justify-content: space-between; font-size: 11px;
-      padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--border); color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 11px; padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--border); color: var(--muted);
     }
     .split-bar b { color: var(--gold); }
+
+    .desktop-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
 
     .metric-tabs {
       display: flex; gap: 6px; overflow-x: auto; background: #121316;
@@ -134,6 +140,31 @@
       border: 1px solid rgba(239, 68, 68, 0.35);
       background: rgba(239, 68, 68, 0.08);
       color: var(--red); font-size: 13px; line-height: 1.5;
+    }
+
+    @media (min-width: 900px) {
+      .container {
+        max-width: 1180px;
+        padding: 24px 28px 36px;
+      }
+      .grid-2 {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+      }
+      .desktop-grid {
+        grid-template-columns: 1.45fr 1fr;
+        gap: 14px;
+        align-items: start;
+      }
+      .desktop-grid .card {
+        margin-bottom: 0;
+      }
+      .chart-wrap {
+        height: 290px;
+      }
+      .hero-val {
+        font-size: 36px;
+      }
     }
   </style>
 </head>
@@ -198,7 +229,10 @@
             <span class="badge badge-green">л</span>
           </div>
           <div class="kpi-val"><span id="kpiLiters">0</span> <span class="cur">л</span></div>
-          <div class="split-bar"><span id="kpiDraftPct">Р: 0%</span><span id="kpiBottlePct">П: 0%</span></div>
+          <div class="split-bar">
+            <span id="kpiDraftInfo">🍷 0 л (0%)</span>
+            <span id="kpiBottleInfo">🍾 0 л (0%)</span>
+          </div>
         </div>
 
         <div class="card">
@@ -214,33 +248,34 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-top">
-          <div style="font-size:15px;font-weight:700;">Динаміка показників</div>
-          <span class="role-pill" id="chartUnit" style="font-size:11px;padding:3px 9px;">грн (₴)</span>
+      <div class="desktop-grid">
+        <div class="card">
+          <div class="card-top">
+            <div style="font-size:15px;font-weight:700;">Динаміка показників</div>
+            <span class="role-pill" id="chartUnit" style="font-size:11px;padding:3px 9px;">грн (₴)</span>
+          </div>
+          <div class="metric-tabs" id="metricTabs">
+            <div class="m-tab active" data-m="revenue">Виторг</div>
+            <div class="m-tab" data-m="fopPct">% ФОП</div>
+            <div class="m-tab" data-m="checks">Чеки</div>
+            <div class="m-tab" data-m="avg">Сер. чек</div>
+            <div class="m-tab" data-m="liters">Пролив</div>
+          </div>
+          <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
         </div>
-        <div class="metric-tabs" id="metricTabs">
-          <div class="m-tab active" data-m="revenue">Виторг</div>
-          <div class="m-tab" data-m="fopPct">% ФОП</div>
-          <div class="m-tab" data-m="checks">Чеки</div>
-          <div class="m-tab" data-m="avg">Сер. чек</div>
-          <div class="m-tab" data-m="liters">Пролив</div>
-        </div>
-        <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
-      </div>
 
-      <div class="card">
-        <div class="card-top" style="margin-bottom:6px;">
-          <div style="font-size:15px;font-weight:700;">Локації мережі</div>
-          <span class="role-pill" style="font-size:11px;padding:3px 9px;">за виторгом</span>
+        <div class="card">
+          <div class="card-top" style="margin-bottom:6px;">
+            <div style="font-size:15px;font-weight:700;">Локації мережі</div>
+            <span class="role-pill" style="font-size:11px;padding:3px 9px;">за виторгом</span>
+          </div>
+          <div id="locList"></div>
         </div>
-        <div id="locList"></div>
       </div>
     </div>
   </div>
 
   <script>
-    // ВСТАВ СЮДИ СВІЙ WEBAPP_EXEC_URL З ВКЛАДКИ «Налаштування»
     const API_URL = 'https://script.google.com/macros/s/AKfycbxXxEd8APcGjJqVZRQQLYwqXGNTowp5EZsmIG-DGol5DchgL2-1F5xV9gfWp7gvh8N-iw/exec';
 
     const ALL_LOCS = [
@@ -280,7 +315,7 @@
       });
     }
 
-   function loadData() {
+    function loadData() {
       initChips();
       const scopeEl = document.getElementById('captionScope');
       if (scopeEl) scopeEl.textContent = 'Оновлюю...';
@@ -326,6 +361,7 @@
           console.error(err);
         });
     }
+
     function render() {
       const rows = lastData.locRows || [];
       const byMonth = lastData.byMonth || [];
@@ -345,6 +381,7 @@
       const totLiters = totDraft + totBottle;
       const fopPct = totRev > 0 ? (totFop / totRev * 100) : 0;
       const draftPct = totLiters > 0 ? Math.round(totDraft / totLiters * 100) : 0;
+      const bottlePct = totLiters > 0 ? (100 - draftPct) : 0;
 
       document.getElementById('kpiRev').textContent = fmt(totRev);
       document.getElementById('heroFopBadge').textContent = `% ФОП: ${fopPct.toFixed(1)}%`;
@@ -355,8 +392,8 @@
       document.getElementById('kpiTovSum').textContent = `${fmt(totTov)} ₴`;
 
       document.getElementById('kpiLiters').textContent = fmt(totLiters);
-      document.getElementById('kpiDraftPct').textContent = `Р: ${draftPct}%`;
-      document.getElementById('kpiBottlePct').textContent = `П: ${totLiters > 0 ? 100 - draftPct : 0}%`;
+      document.getElementById('kpiDraftInfo').textContent = `🍷 ${fmt(totDraft)} л (${draftPct}%)`;
+      document.getElementById('kpiBottleInfo').textContent = `🍾 ${fmt(totBottle)} л (${bottlePct}%)`;
 
       document.getElementById('kpiChecks').textContent = fmt(totChecks);
       document.getElementById('kpiAvg').textContent = totChecks > 0 ? (totRev / totChecks).toFixed(2).replace('.', ',') : '0';
