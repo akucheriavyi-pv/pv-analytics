@@ -280,7 +280,7 @@
       });
     }
 
-    function loadData() {
+   function loadData() {
       initChips();
       const scopeEl = document.getElementById('captionScope');
       if (scopeEl) scopeEl.textContent = 'Оновлюю...';
@@ -300,6 +300,17 @@
               </div>`;
             return;
           }
+
+          if (res && res.error) {
+            document.getElementById('roleBadge').textContent = 'Помилка';
+            document.getElementById('mainContent').innerHTML = `
+              <div class="auth-error">
+                <b>⚠️ Помилка завантаження</b><br/>
+                ${res.error}
+              </div>`;
+            return;
+          }
+
           if (res && res.user) {
             if (res.user.role) document.getElementById('roleBadge').textContent = res.user.role;
             if (Array.isArray(res.user.allowedLocs) && res.user.allowedLocs.length > 0) {
@@ -315,7 +326,6 @@
           console.error(err);
         });
     }
-
     function render() {
       const rows = lastData.locRows || [];
       const byMonth = lastData.byMonth || [];
